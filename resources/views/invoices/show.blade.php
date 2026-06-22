@@ -1,0 +1,31 @@
+@extends('layouts.app')
+@section('title', __('app.invoice').' '.$invoice->invoice_number)
+
+@section('content')
+<div id="crud-fragment" @if(request()->header('HX-Target') === 'crud-modal-content') hx-target="#crud-modal-content" hx-select="#crud-fragment" hx-swap="innerHTML ignoreTitle:true" hx-push-url="false" @endif>
+    <div class="mx-auto max-w-6xl">
+        <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div><div class="flex items-center gap-3"><h2 class="text-2xl font-bold text-slate-950">{{ $invoice->invoice_number }}</h2><x-status :value="$invoice->status"/></div><p class="mt-1 text-sm text-slate-500">{{ $invoice->invoice_date->translatedFormat('d F Y') }}</p></div>
+            <div class="flex flex-wrap gap-2"><a class="btn-secondary" target="_blank" hx-boost="false" href="{{ route('invoices.print', $invoice) }}">{{ __('app.print_invoice') }}</a>@if(in_array(auth()->user()->role, ['admin', 'sales']) && $invoice->status !== 'cancelled')<form method="POST" action="{{ route('invoices.duplicate', $invoice) }}">@csrf<button class="btn-secondary">{{ __('app.duplicate') }}</button></form>@endif @if(in_array(auth()->user()->role, ['admin', 'sales']) && (float) $invoice->paid_amount <= 0 && $invoice->status !== 'cancelled')<a class="btn-secondary" href="{{ route('invoices.edit', $invoice) }}">{{ __('app.edit') }}</a>@endif @if(in_array(auth()->user()->role, ['admin', 'accountant']) && $invoice->remaining_amount > 0 && $invoice->status !== 'cancelled')<a class="btn-primary" href="{{ route('liabilities.payment.create', $invoice->customer) }}">{{ __('app.receive_payment') }}</a>@endif</div>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-3">
+            <div class="card p-6 lg:col-span-2">
+                <div class="mb-6 flex items-start justify-between border-b border-slate-100 pb-5">
+                    <div><p class="text-xs font-bold uppercase tracking-wider text-slate-400">{{ __('app.customer') }}</p><a href="{{ route('customers.show', $invoice->customer) }}" class="mt-1 block text-xl font-bold text-slate-900">{{ $invoice->customer->name }}</a><span class="mt-2 inline-flex rounded-lg border border-brand-100 bg-brand-50 px-3 py-1 text-xs font-black text-brand-700">{{ __('app.customer_code') }}: {{ $invoice->customer->customer_code }}</span><p class="mt-2 text-sm text-slate-500">{{ $invoice->customer->phone }} · {{ $invoice->customer->address }}</p></div>
+                    <div class="text-end"><p class="text-xs font-bold uppercase tracking-wider text-slate-400">{{ __('app.created_by') }}</p><p class="mt-1 font-semibold text-slate-700">{{ $invoice->creator->name }}</p></div>
+                </div>
+                <div class="table-wrap rounded-xl border border-slate-200"><table class="data-table"><thead><tr><th>{{ __('app.oil_type') }}</th><th>{{ __('app.quantity') }}</th><th>{{ __('app.unit_price') }}</th><th>{{ __('app.subtotal') }}</th></tr></thead><tbody><tr><td class="font-semibold text-slate-900">{{ $invoice->oil_type ?: '—' }}</td><td>{{ number_format($invoice->quantity, 3) }} {{ __('app.'.$invoice->unit_type) }}</td><td>{{ number_format($invoice->unit_price, 2) }}</td><td class="font-bold">{{ number_format($invoice->subtotal, 2) }}</td></tr></tbody></table></div>
+                <div class="ms-auto mt-5 max-w-sm space-y-3 text-sm"><div class="flex justify-between"><span>{{ __('app.subtotal') }}</span><span class="font-semibold">{{ number_format($invoice->subtotal, 2) }}</span></div><div class="flex justify-between"><span>{{ __('app.discount') }}</span><span class="font-semibold text-rose-600">− {{ number_format($invoice->discount, 2) }}</span></div><div class="flex justify-between border-t border-slate-200 pt-3 text-lg font-bold text-slate-950"><span>{{ __('app.total_amount') }}</span><span>{{ number_format($invoice->total_amount, 2) }} {{ $company['currency'] }}</span></div></div>
+                @if($invoice->notes)<div class="mt-6 rounded-xl bg-slate-50 p-4 text-sm"><span class="font-bold">{{ __('app.remarks') }}:</span> {{ $invoice->notes }}</div>@endif
+            </div>
+
+            <div class="space-y-6">
+                <div class="card p-6"><h3 class="mb-5 font-bold text-slate-900">{{ __('app.summary') }}</h3><div class="space-y-4"><div class="flex justify-between"><span class="text-sm text-slate-500">{{ __('app.total_amount') }}</span><span class="font-bold">{{ number_format($invoice->total_amount, 2) }}</span></div><div class="flex justify-between"><span class="text-sm text-slate-500">{{ __('app.paid_amount') }}</span><span class="font-bold text-emerald-600">{{ number_format($invoice->paid_amount, 2) }}</span></div><div class="flex justify-between border-t border-slate-100 pt-4"><span class="font-semibold">{{ __('app.remaining_amount') }}</span><span class="text-xl font-bold text-rose-600">{{ number_format($invoice->remaining_amount, 2) }}</span></div></div></div>
+                <div class="card p-6"><h3 class="mb-4 font-bold text-slate-900">{{ __('app.delivery_location') }}</h3><dl class="space-y-3 text-sm"><div><dt class="text-slate-400">{{ __('app.vehicle_number') }}</dt><dd class="font-semibold">{{ $invoice->vehicle_number ?: '—' }}</dd></div><div><dt class="text-slate-400">{{ __('app.driver_name') }}</dt><dd class="font-semibold">{{ $invoice->driver_name ?: '—' }}</dd></div><div><dt class="text-slate-400">{{ __('app.delivery_location') }}</dt><dd class="font-semibold">{{ $invoice->delivery_location ?: '—' }}</dd></div></dl></div>
+                @if($invoice->status === 'cancelled')<div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800"><p class="font-bold">{{ __('app.cancellation_reason') }}</p><p class="mt-2">{{ $invoice->cancellation_reason }}</p></div>@elseif(auth()->user()->isAdmin() && (float) $invoice->paid_amount <= 0)<div class="card p-5"><form method="POST" action="{{ route('invoices.cancel', $invoice) }}">@csrf<label class="label">{{ __('app.cancellation_reason') }}</label><textarea name="reason" required class="field" rows="2"></textarea><button class="btn-danger mt-3 w-full">{{ __('app.cancel_invoice') }}</button></form></div>@endif
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

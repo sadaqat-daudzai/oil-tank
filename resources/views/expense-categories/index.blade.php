@@ -1,0 +1,8 @@
+@extends('layouts.app')
+@section('title', __('app.expense_categories'))
+@section('content')
+<div class="mb-6 flex items-center justify-between"><div><h2 class="text-2xl font-bold text-slate-950">{{ __('app.expense_categories') }}</h2><p class="mt-1 text-sm text-slate-500">{{ __('app.category_help') }}</p></div><a href="{{ route('expense-categories.create') }}" class="btn-primary"><span class="text-lg">+</span>{{ __('app.add_category') }}</a></div>
+<div class="card overflow-hidden"><div class="table-wrap"><table class="data-table"><thead><tr><th>{{ __('app.english') }}</th><th>{{ __('app.pashto') }}</th><th>{{ __('app.dari') }}</th><th>{{ __('app.expenses') }}</th><th>{{ __('app.status') }}</th><th>{{ __('app.actions') }}</th></tr></thead><tbody>
+@forelse($categories as $category)<tr><td class="font-bold text-slate-900">{{ $category->name_en }}</td><td dir="rtl">{{ $category->name_ps }}</td><td dir="rtl">{{ $category->name_fa }}</td><td>{{ $category->expenses_count }}</td><td><x-status :value="$category->is_active?'active':'inactive'"/></td><td><div class="flex gap-3"><a class="font-semibold text-brand-600" href="{{ route('expense-categories.edit',$category) }}">{{ __('app.edit') }}</a><form method="POST" action="{{ route('expense-categories.destroy',$category) }}" data-confirm="{{ __('app.confirm_delete') }}">@csrf @method('DELETE')<button class="font-semibold text-rose-600">{{ __('app.delete') }}</button></form></div></td></tr>@empty<tr><td colspan="6"><x-empty/></td></tr>@endforelse
+</tbody></table></div>@if($categories->hasPages())<div class="border-t border-slate-100 p-4">{{ $categories->links() }}</div>@endif</div>
+@endsection
